@@ -12,8 +12,8 @@ func (a *app) rpcCommand() *cobra.Command {
 	var params, paramsFile string
 	cmd := &cobra.Command{
 		Use: "rpc <method> [params...]", Short: "Call Node JSON-RPC using an API key", Args: helpOnNoArgs(cobra.MinimumNArgs(1)),
-		Long:    "Call JSON-RPC on catalog EVM, Solana, Sui, Cosmos, Bitcoin, Tron, and XRPL networks.\nXRPL answers outside JSON-RPC 2.0 and its errors arrive with HTTP 200.\nAptos uses nodit rest. Sei and Injective route known CometBFT methods to rpc- hosts,\nand eth_, net_, web3_, debug_, and trace_ methods to evm- hosts.\nPass simple params after the method. Valid JSON values keep their types; other values become strings.\nUse --params or --params-file for a complete JSON array. --params-file - reads it from stdin.\nReading --params-file is bounded by --timeout, the same as the request.\nThe original JSON-RPC response is preserved. No unit conversion or automatic retry is performed.\nMethods can change blockchain state.",
-		Example: "  nodit rpc eth_getBalance 0x000000000000000000000000000000000000dEaD latest -n ethereum-mainnet",
+		Long:    "Call JSON-RPC on catalog EVM, Solana, Sui, Cosmos, Bitcoin, Tron, XRPL, and NEAR networks.\nXRPL answers outside JSON-RPC 2.0 and its errors arrive with HTTP 200.\nAptos uses nodit rest. Sei and Injective route known CometBFT methods to rpc- hosts,\nand eth_, net_, web3_, debug_, and trace_ methods to evm- hosts.\nPass simple params after the method. Valid JSON values keep their types; other values become strings.\nUse --params or --params-file for a complete JSON array. --params-file - reads it from stdin.\nNEAR also takes a JSON object there, which query, changes and most of its methods need.\nReading --params-file is bounded by --timeout, the same as the request.\nThe original JSON-RPC response is preserved. No unit conversion or automatic retry is performed.\nMethods can change blockchain state.",
+		Example: "  nodit rpc eth_getBalance 0x000000000000000000000000000000000000dEaD latest -n ethereum-mainnet\n  nodit rpc query --params '{\"request_type\":\"view_account\",\"finality\":\"final\",\"account_id\":\"wrap.near\"}' -n near-mainnet",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key, err := a.apiKey(flags.apiKey)
 			if err != nil {
@@ -32,7 +32,8 @@ func (a *app) rpcCommand() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			rawParams, err := a.rpcParams(cmd, args[1:], params, paramsFile)
+			// NEAR takes named params for query, changes and most other methods.
+			rawParams, err := a.rpcParams(cmd, args[1:], params, paramsFile, n.Chain == "near")
 			if err != nil {
 				return err
 			}
@@ -74,13 +75,13 @@ func (a *app) rpcCommand() *cobra.Command {
 			return a.success(result)
 		},
 	}
-	cmd.Flags().StringVar(&params, "params", "", "Complete JSON array of RPC parameters")
-	cmd.Flags().StringVar(&paramsFile, "params-file", "", "Path to a JSON array of RPC parameters, or - for stdin")
+	cmd.Flags().StringVar(&params, "params", "", "Complete JSON array of RPC parameters, or a JSON object on NEAR")
+	cmd.Flags().StringVar(&paramsFile, "params-file", "", "Path to a JSON array of RPC parameters (or object on NEAR), or - for stdin")
 	flags.bind(cmd)
 	return cmd
 }
 
-func (a *app) rpcParams(cmd *cobra.Command, values []string, inline, path string) (json.RawMessage, error) {
+func (a *app) rpcParams(cmd *cobra.Command, values []string, inline, path string, allowObject bool) (json.RawMessage, error) {
 	sources := 0
 	if len(values) > 0 {
 		sources++
@@ -110,6 +111,12 @@ func (a *app) rpcParams(cmd *cobra.Command, values []string, inline, path string
 		return nil, err
 	}
 	raw = json.RawMessage(strings.TrimSpace(string(raw)))
+	if allowObject {
+		if !json.Valid(raw) || (raw[0] != '[' && raw[0] != '{') {
+			return nil, invalid("RPC params must be a valid JSON array or object.")
+		}
+		return raw, nil
+	}
 	if !json.Valid(raw) || raw[0] != '[' {
 		return nil, invalid("RPC params must be a valid JSON array.")
 	}

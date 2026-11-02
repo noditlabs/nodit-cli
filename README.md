@@ -259,6 +259,9 @@ nodit data native balance \
 nodit rpc eth_getBalance \
   0x000000000000000000000000000000000000dEaD latest \
   --network ethereum-mainnet
+nodit rpc query \
+  --params '{"request_type":"view_account","finality":"final","account_id":"wrap.near"}' \
+  --network near-mainnet
 nodit rest GET /accounts/0x1 --network aptos-mainnet
 ```
 

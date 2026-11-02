@@ -42,6 +42,7 @@ func makeCatalog() []network {
 		{"kaia", "mainnet kairos", "node data webhook stream"},
 		{"luniverse", "mainnet", "data"},
 		{"metal", "mainnet", "node"},
+		{"near", "mainnet", "node"},
 		{"optimism", "mainnet sepolia", "node data webhook stream"},
 		{"polygon", "mainnet", "node data webhook stream"},
 		{"sei", "mainnet", "node"},

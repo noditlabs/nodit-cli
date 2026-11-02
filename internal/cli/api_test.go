@@ -310,6 +310,63 @@ func TestRPCParameterInputs(t *testing.T) {
 	}
 }
 
+func TestRPCNEARTakesObjectParams(t *testing.T) {
+	a := newTestApp(t)
+	a.getenv = func(name string) string {
+		if name == "NODIT_API_KEY" {
+			return "test-product-key"
+		}
+		return ""
+	}
+	want := ""
+	mockAPI(a, func(r *http.Request) (*http.Response, error) {
+		if !strings.HasPrefix(r.URL.Host, "near-mainnet.") {
+			t.Fatalf("host: %s", r.URL.Host)
+		}
+		var body struct {
+			Params json.RawMessage `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		if string(body.Params) != want {
+			t.Fatalf("params: got %s, want %s", body.Params, want)
+		}
+		return response(200, `{"jsonrpc":"2.0","id":1,"result":{}}`), nil
+	})
+
+	want = `{"request_type":"view_account","finality":"final","account_id":"wrap.near"}`
+	if c, _, e := run(t, a, "rpc", "query", "--params", want, "-n", "near-mainnet"); c != 0 {
+		t.Fatal(e)
+	}
+	file := filepath.Join(t.TempDir(), "params.json")
+	if err := os.WriteFile(file, []byte(want), 0600); err != nil {
+		t.Fatal(err)
+	}
+	if c, _, e := run(t, a, "rpc", "query", "--params-file", file, "-n", "near-mainnet"); c != 0 {
+		t.Fatal(e)
+	}
+	want = `{"latest":null}`
+	if c, _, e := run(t, a, "rpc", "validators", "--params", want, "-n", "near-mainnet"); c != 0 {
+		t.Fatal(e)
+	}
+	want = `[null]`
+	if c, _, e := run(t, a, "rpc", "gas_price", "null", "-n", "near-mainnet"); c != 0 {
+		t.Fatal(e)
+	}
+
+	// Only NEAR takes an object; elsewhere the array rule stands.
+	for _, args := range [][]string{
+		{"rpc", "query", "--params", `"view_account"`, "-n", "near-mainnet"},
+		{"rpc", "query", "--params", `{"request_type":`, "-n", "near-mainnet"},
+		{"rpc", "eth_getBalance", "--params", `{"address":"0x1"}`, "-n", "ethereum-mainnet"},
+	} {
+		if c, out, _ := run(t, a, args...); c != 2 || out != "" {
+			t.Fatalf("%v: %d %s", args, c, out)
+		}
+	}
+}
+
 func TestRejectedCredentialNamesTheWayOut(t *testing.T) {
 	for _, tc := range []struct {
 		status int
