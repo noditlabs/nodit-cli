@@ -211,6 +211,9 @@ func apiFailure(status int, value any, headers http.Header, session bool) error 
 		}
 		if message, ok := problem["message"].(string); ok && strings.TrimSpace(message) != "" {
 			e.Message = message
+		} else if message, ok := problem["error"].(string); ok && strings.TrimSpace(message) != "" {
+			// TON puts the reason in error.
+			e.Message = message
 		}
 		// Already filled from the rate limit headers on 429, which is the more specific source there.
 		if e.Details == nil {

@@ -198,6 +198,8 @@ func TestRESTContractAndHeaders(t *testing.T) {
 		{"initia-mainnet", "/initia/move/v1/accounts/0x1/resources", "rest-initia-mainnet", "/initia/move/v1/accounts/0x1/resources"},
 		{"tron-mainnet", "/wallet/getnowblock", "tron-mainnet", "/wallet/getnowblock"},
 		{"tron-mainnet", "/walletsolidity/getaccount", "tron-mainnet", "/walletsolidity/getaccount"},
+		{"ton-mainnet", "/api/v2/getAddressBalance", "ton-mainnet", "/api/v2/getAddressBalance"},
+		{"ton-mainnet", "/api/v3/accountStates", "ton-mainnet", "/api/v3/accountStates"},
 	} {
 		a := productTestApp(t)
 		mockAPI(a, func(r *http.Request) (*http.Response, error) {
@@ -278,6 +280,20 @@ func TestRESTNamesTheMissingBodyOn415(t *testing.T) {
 	}
 }
 
+func TestRESTTONErrorStatesItsReason(t *testing.T) {
+	a := productTestApp(t)
+	for _, tc := range []struct{ path, reply, want string }{
+		{"/api/v2/getAddressBalance", `{"ok":false,"error":"failed to parse get request: Failed to parse ton_addr: 'x'","code":422}`, `"apiCode": 422`},
+		{"/api/v3/accountStates", `{"error":"failed to decode: schema: error converting value for index 0 of \"address\""}`, `"httpStatus": 422`},
+	} {
+		mockAPI(a, func(*http.Request) (*http.Response, error) { return response(422, tc.reply), nil })
+		c, out, e := run(t, a, "rest", "GET", tc.path, "-n", "ton-mainnet", "--query", "address=x", "-o", "json")
+		if c != 1 || out != "" || !strings.Contains(e, `"API_ERROR"`) || !strings.Contains(e, `"httpStatus": 422`) || !strings.Contains(e, tc.want) || !strings.Contains(e, "failed to") {
+			t.Fatalf("%s: %d %s %s", tc.path, c, out, e)
+		}
+	}
+}
+
 func TestRESTTronErrorIn200Fails(t *testing.T) {
 	a := productTestApp(t)
 	reply := `{"Error":"class org.tron.core.services.http.JsonFormat$ParseException : 1:1: Expected \"{\"."}`
@@ -314,6 +330,8 @@ func TestRESTRejectsAmbiguityAndUnsafePaths(t *testing.T) {
 	for _, args := range [][]string{
 		{"rest", "GET", "/unknown", "-n", "sei-mainnet"},
 		{"rest", "GET", "/unknown", "-n", "tron-mainnet"},
+		{"rest", "GET", "/getAddressBalance", "-n", "ton-mainnet"},
+		{"rest", "GET", "/api/v1/getAddressBalance", "-n", "ton-mainnet"},
 		{"rest", "GET", "/", "-n", "ethereum-mainnet"},
 		{"rest", "GET", "/accounts/0x1", "-n", "aptos-mainnet", "--body", "{}"},
 		{"rest", "POST", "/view", "-n", "aptos-mainnet", "--body", "{}", "--body-file", "request.json"},
@@ -321,6 +339,7 @@ func TestRESTRejectsAmbiguityAndUnsafePaths(t *testing.T) {
 		{"rest", "POST", "/view", "-n", "aptos-mainnet", "--body", "not-json"},
 		{"rest", "POST", "/view", "-n", "aptos-mainnet", "--query", "invalid"},
 		{"rpc", "status", "-n", "aptos-mainnet"},
+		{"rpc", "getMasterchainInfo", "-n", "ton-mainnet"},
 		{"rpc", "ambiguous", "-n", "sei-mainnet"},
 		{"rpc", "getHealth", "-n", "solana-testnet"},
 	} {

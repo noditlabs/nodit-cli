@@ -18,6 +18,9 @@ func (a *app) rpcEndpoint(n network, method string) (string, error) {
 	if n.Chain == "aptos" {
 		return "", unsupportedOperation("Aptos Node API uses REST. Run nodit rest --help.")
 	}
+	if n.Chain == "ton" {
+		return "", unsupportedOperation("TON Node API uses REST. Run nodit rest --help.")
+	}
 	if inWords(cosmosChains, n.Chain) {
 		host = "rpc-" + n.ID
 		if inWords("sei injective", n.Chain) && !inWords(cometMethods, method) {
@@ -99,6 +102,10 @@ func routeRESTPath(n network, u *url.URL) (string, error) {
 		if !strings.HasPrefix(u.Path, "/wallet/") && !strings.HasPrefix(u.Path, "/walletsolidity/") {
 			return "", unsupportedOperation("Tron REST paths start with /wallet/ or /walletsolidity/.")
 		}
+	case n.Chain == "ton":
+		if !strings.HasPrefix(u.Path, "/api/v2/") && !strings.HasPrefix(u.Path, "/api/v3/") {
+			return "", unsupportedOperation("TON REST paths start with /api/v2/ or /api/v3/.")
+		}
 	case inWords(cosmosChains, n.Chain):
 		if inWords(cometMethods, strings.TrimPrefix(u.Path, "/")) {
 			host = "rpc-" + n.ID
@@ -108,7 +115,7 @@ func routeRESTPath(n network, u *url.URL) (string, error) {
 			return "", unsupportedOperation("REST path does not identify a supported Cosmos SDK or CometBFT route.")
 		}
 	default:
-		return "", unsupportedOperation("Node REST supports Aptos, Cosmos, and Tron networks. This network uses nodit rpc.")
+		return "", unsupportedOperation("Node REST supports Aptos, Cosmos, Tron, and TON networks. This network uses nodit rpc.")
 	}
 	return host, nil
 }
@@ -118,9 +125,9 @@ func (a *app) restCommand() *cobra.Command {
 	var queries []string
 	var body, bodyFile string
 	cmd := &cobra.Command{
-		Use: "rest <method> <path>", Short: "Call Aptos, Cosmos SDK, CometBFT, or Tron Node REST", Args: helpOnNoArgs(cobra.ExactArgs(2)),
-		Long:    "Call a Node REST endpoint using an API key. Supports catalog Aptos, Cosmos, and Tron networks.\nAptos paths are relative to /v1; Cosmos SDK paths start with /cosmos/ (Initia also /initia/);\nCometBFT paths include /status, /block, /tx and other documented methods;\nTron paths start with /wallet/ or /walletsolidity/.\nUse repeated --query key=value options, --body for inline JSON, or --body-file for a JSON file.\n--body-file - reads the body from stdin. Reading --body-file is bounded by --timeout.\nGET bodies are rejected.\nSuccess includes the original JSON body and safe ledger, cursor, and rate limit headers.\nTron answers some errors with HTTP 200 and an Error field; those fail as API_ERROR.\nBinary BCS is unsupported. Requests never follow redirects or retry automatically.\nSome GET routes, including CometBFT broadcasts, can change blockchain state.",
-		Example: "  nodit rest GET /accounts/0x1/resources -n aptos-mainnet --query limit=1\n  nodit rest GET /block -n cosmos-mainnet\n  nodit rest POST /view -n aptos-mainnet --body-file request.json\n  nodit rest POST /wallet/getnowblock -n tron-mainnet --body '{}'",
+		Use: "rest <method> <path>", Short: "Call Aptos, Cosmos SDK, CometBFT, Tron, or TON Node REST", Args: helpOnNoArgs(cobra.ExactArgs(2)),
+		Long:    "Call a Node REST endpoint using an API key. Supports catalog Aptos, Cosmos, Tron, and TON networks.\nAptos paths are relative to /v1; Cosmos SDK paths start with /cosmos/ (Initia also /initia/);\nCometBFT paths include /status, /block, /tx and other documented methods;\nTron paths start with /wallet/ or /walletsolidity/; TON paths start with /api/v2/ or /api/v3/.\nUse repeated --query key=value options, --body for inline JSON, or --body-file for a JSON file.\n--body-file - reads the body from stdin. Reading --body-file is bounded by --timeout.\nGET bodies are rejected.\nSuccess includes the original JSON body and safe ledger, cursor, and rate limit headers.\nTron answers some errors with HTTP 200 and an Error field; those fail as API_ERROR.\nBinary BCS is unsupported. Requests never follow redirects or retry automatically.\nSome GET routes, including CometBFT broadcasts, can change blockchain state.",
+		Example: "  nodit rest GET /accounts/0x1/resources -n aptos-mainnet --query limit=1\n  nodit rest GET /block -n cosmos-mainnet\n  nodit rest POST /view -n aptos-mainnet --body-file request.json\n  nodit rest POST /wallet/getnowblock -n tron-mainnet --body '{}'\n  nodit rest GET /api/v2/getAddressBalance -n ton-mainnet --query address=EQC5QeYg31ggWlkLDW6-kZxmubzqf8_TT3VjPSIbf6QwqFtN",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			key, err := a.apiKey(flags.apiKey)
 			if err != nil {

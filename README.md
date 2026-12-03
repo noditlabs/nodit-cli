@@ -9,7 +9,7 @@ OAuth-based Management API and the API Key-based Product APIs.
 - The bundled catalog of networks and the products each one supports
 - Web3 Data API and multichain entity lookups
 - Single JSON-RPC calls against Node
-- REST Node APIs for Aptos, Cosmos SDK and Tron chains
+- REST Node APIs for Aptos, Cosmos SDK, Tron and TON chains
 - Classic and Flexible webhook management
 - Classic `ADDRESS_ACTIVITY` address lists
 - Watching Nodit Stream over a websocket
@@ -263,6 +263,9 @@ nodit rpc query \
   --params '{"request_type":"view_account","finality":"final","account_id":"wrap.near"}' \
   --network near-mainnet
 nodit rest GET /accounts/0x1 --network aptos-mainnet
+nodit rest GET /api/v2/getAddressBalance \
+  --query address=EQC5QeYg31ggWlkLDW6-kZxmubzqf8_TT3VjPSIbf6QwqFtN \
+  --network ton-mainnet
 ```
 
 ## Output

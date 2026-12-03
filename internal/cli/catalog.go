@@ -49,6 +49,7 @@ func makeCatalog() []network {
 		{"solana", "mainnet", "node"},
 		{"solana", "devnet", "node"},
 		{"sui", "mainnet", "node"},
+		{"ton", "mainnet", "node"},
 		{"tron", "mainnet", "node data webhook stream"},
 		{"worldchain", "mainnet", "node"},
 		{"xrpl", "mainnet", "node data"},
